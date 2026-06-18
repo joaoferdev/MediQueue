@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediQueue – Dashboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #f4f6f8;
+      color: #1a1a2e;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #fff;
+      border-bottom: 1px solid #dde1e7;
+      padding: 1rem 2rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .logo { font-size: 1.25rem; font-weight: 700; color: #1a56db; }
+    .subtitulo { font-size: 0.85rem; color: #6b7280; margin-top: 2px; }
+
+    .header-direita {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .status-linha { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: #6b7280; }
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #d1d5db;
+    }
+    .dot.ativo {
+      background: #16a34a;
+      animation: pulsar 1.5s ease-in-out infinite;
+    }
+    @keyframes pulsar {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.4; }
+    }
+
+    #btn-iniciar {
+      background: #1a56db;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 0.5rem 1.2rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    #btn-iniciar:hover:not(:disabled) { background: #1e40af; }
+    #btn-iniciar:disabled {
+      background: #e5e7eb;
+      color: #9ca3af;
+      cursor: not-allowed;
+    }
+
+    main {
+      max-width: 1100px;
+      margin: 2rem auto;
+      padding: 0 1.5rem;
+    }
+
+    .secao { margin-bottom: 2rem; }
+
+    .secao-titulo {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 0.75rem;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+    }
+
+    .card-fila {
+      background: #fff;
+      border: 1px solid #dde1e7;
+      border-left: 4px solid #dde1e7;
+      border-radius: 8px;
+      padding: 1.25rem;
+    }
+    .card-fila-titulo { font-size: 0.85rem; color: #6b7280; margin-bottom: 0.4rem; }
+    .card-fila-numero { font-size: 2.5rem; font-weight: 700; line-height: 1; color: #111827; }
+    .card-fila-legenda { font-size: 0.78rem; color: #9ca3af; margin-top: 0.3rem; }
+
+    .emergencia { border-left-color: #dc2626; }
+    .emergencia .card-fila-numero { color: #dc2626; }
+
+    .urgente { border-left-color: #d97706; }
+    .urgente .card-fila-numero { color: #d97706; }
+
+    .normal { border-left-color: #16a34a; }
+    .normal .card-fila-numero { color: #16a34a; }
+
+    .card-atendente {
+      background: #fff;
+      border: 1px solid #dde1e7;
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .atendente-icone {
+      font-size: 1.3rem;
+      width: 40px; height: 40px;
+      background: #eff6ff;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .atendente-nome { font-size: 0.8rem; color: #6b7280; }
+    .atendente-status { font-size: 0.9rem; font-weight: 600; margin-top: 2px; }
+    .livre   { color: #16a34a; }
+    .ocupado { color: #d97706; }
+
+    .grid-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 1rem;
+    }
+    .stat {
+      background: #fff;
+      border: 1px solid #dde1e7;
+      border-radius: 8px;
+      padding: 1rem;
+      text-align: center;
+    }
+    .stat-label { font-size: 0.78rem; color: #6b7280; margin-bottom: 0.3rem; }
+    .stat-valor { font-size: 1.6rem; font-weight: 700; color: #1a56db; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">&#x1F3E5; MediQueue</div>
+    <div class="subtitulo">Simulador de Fila de Pronto-Socorro</div>
+  </div>
+  <div class="header-direita">
+    <div class="status-linha">
+      <div class="dot" id="dot"></div>
+      <span id="status-texto">Aguardando início</span>
+    </div>
+    <button id="btn-iniciar" onclick="iniciarSimulacao()">&#x25B6; Iniciar Simulação</button>
+  </div>
+</header>
+
+<main>
+
+  <div class="secao">
+    <div class="secao-titulo">Fila de espera</div>
+    <div class="grid-3">
+      <div class="card-fila emergencia">
+        <div class="card-fila-titulo">Emergência</div>
+        <div class="card-fila-numero" id="fila-emergencia">0</div>
+        <div class="card-fila-legenda">pacientes aguardando</div>
+      </div>
+      <div class="card-fila urgente">
+        <div class="card-fila-titulo">Urgente</div>
+        <div class="card-fila-numero" id="fila-urgente">0</div>
+        <div class="card-fila-legenda">pacientes aguardando</div>
+      </div>
+      <div class="card-fila normal">
+        <div class="card-fila-titulo">Normal</div>
+        <div class="card-fila-numero" id="fila-normal">0</div>
+        <div class="card-fila-legenda">pacientes aguardando</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="secao">
+    <div class="secao-titulo">Atendentes</div>
+    <div class="grid-3" id="atendentes"></div>
+  </div>
+
+  <div class="secao">
+    <div class="secao-titulo">Estatísticas</div>
+    <div class="grid-stats">
+      <div class="stat">
+        <div class="stat-label">Total atendidos</div>
+        <div class="stat-valor" id="stat-total">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Emergência</div>
+        <div class="stat-valor" id="stat-emergencia" style="color:#dc2626">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Urgente</div>
+        <div class="stat-valor" id="stat-urgente" style="color:#d97706">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Normal</div>
+        <div class="stat-valor" id="stat-normal" style="color:#16a34a">0</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Tempo médio de espera</div>
+        <div class="stat-valor" id="stat-espera">0s</div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+  const eventos = new EventSource('/eventos');
+
+  eventos.onmessage = function(e) {
+    const s = JSON.parse(e.data);
+
+    document.getElementById('fila-emergencia').textContent = s.EmergenciaCount;
+    document.getElementById('fila-urgente').textContent    = s.UrgenteCount;
+    document.getElementById('fila-normal').textContent     = s.NormalCount;
+
+    document.getElementById('stat-total').textContent      = s.TotalAtendidos;
+    document.getElementById('stat-emergencia').textContent = s.Emergencia;
+    document.getElementById('stat-urgente').textContent    = s.Urgente;
+    document.getElementById('stat-normal').textContent     = s.Normal;
+    document.getElementById('stat-espera').textContent     = s.TempoEsperaMedio.toFixed(1) + 's';
+
+    const container = document.getElementById('atendentes');
+    container.innerHTML = '';
+    s.AtendentesStatus.forEach(function(status, i) {
+      const livre = status === 'Livre' || status === '';
+      container.innerHTML +=
+        '<div class="card-atendente">' +
+          '<div class="atendente-icone">&#x1F9D1;&#x200D;&#x2695;&#xFE0F;</div>' +
+          '<div>' +
+            '<div class="atendente-nome">Atendente ' + (i + 1) + '</div>' +
+            '<div class="atendente-status ' + (livre ? 'livre' : 'ocupado') + '">' +
+              (livre ? 'Livre' : status) +
+            '</div>' +
+          '</div>' +
+        '</div>';
+    });
+
+    const emAndamento = s.TotalAtendidos > 0 ||
+      s.AtendentesStatus.some(function(st) { return st !== 'Livre' && st !== ''; });
+
+    if (emAndamento) {
+      document.getElementById('dot').className = 'dot ativo';
+
+      const concluido = s.TotalAtendidos === 20 &&
+        s.EmergenciaCount === 0 && s.UrgenteCount === 0 && s.NormalCount === 0 &&
+        s.AtendentesStatus.every(function(st) { return st === 'Livre' || st === ''; });
+
+      if (concluido) {
+        document.getElementById('status-texto').textContent = 'Simulação concluída';
+        document.getElementById('dot').className = 'dot';
+        document.getElementById('btn-iniciar').textContent = 'Concluído';
+      } else {
+        document.getElementById('status-texto').textContent = 'Simulação em andamento';
+        document.getElementById('btn-iniciar').disabled = true;
+        document.getElementById('btn-iniciar').textContent = 'Em andamento...';
+      }
+    }
+  };
+
+  function iniciarSimulacao() {
+    fetch('/iniciar', { method: 'POST' }).then(function(r) {
+      if (r.ok) {
+        document.getElementById('btn-iniciar').disabled = true;
+        document.getElementById('btn-iniciar').textContent = 'Em andamento...';
+        document.getElementById('dot').className = 'dot ativo';
+        document.getElementById('status-texto').textContent = 'Simulação em andamento';
+      }
+    });
+  }
+</script>
+
+</body>
+</html>

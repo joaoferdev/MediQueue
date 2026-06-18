@@ -11,49 +11,60 @@ func LimparTela() {
 	fmt.Print("\033[H\033[2J")
 }
 
-func Painel(stats *Estatisticas) {
+// Painel desenha o terminal a cada 1 segundo.
+// O canal done é fechado pelo main quando a simulação termina,
+// fazendo o painel parar sem imprimir depois de "Sistema encerrado".
+func Painel(stats *Estatisticas, done <-chan struct{}) {
 
 	cyan := color.New(color.FgCyan).SprintFunc()
 	red := color.New(color.FgRed).SprintFunc()
 	yellow := color.New(color.FgYellow).SprintFunc()
 	green := color.New(color.FgGreen).SprintFunc()
 
+	ticker := time.NewTicker(1 * time.Second)
+	defer ticker.Stop()
+
 	for {
+		// select com ticker: reage ao done imediatamente, sem precisar esperar o Sleep
+		select {
 
-		LimparTela()
+		case <-done:
+			return
 
-		fmt.Println("========================================")
-		fmt.Println(cyan("          MEDIQUEUE HOSPITAL"))
-		fmt.Println("========================================")
+		case <-ticker.C:
 
-		fmt.Println("\nFILA ATUAL:")
-		fmt.Println(red("Emergência:"), EmergenciaCount)
-		fmt.Println(yellow("Urgente:   "), UrgenteCount)
-		fmt.Println(green("Normal:    "), NormalCount)
+			// SnapshotEstado() faz o Lock internamente e retorna uma cópia —
+			// o painel nunca lê campos "crus" do struct, sempre via snapshot.
+			snap := stats.SnapshotEstado()
 
-		fmt.Println("\nATENDENTES:")
+			LimparTela()
 
-		for i, status := range AtendentesStatus {
+			fmt.Println("========================================")
+			fmt.Println(cyan("          MEDIQUEUE HOSPITAL"))
+			fmt.Println("========================================")
 
-			if status == "" {
-				status = "Livre"
+			fmt.Println("\nFILA ATUAL:")
+			fmt.Println(red("Emergência:"), snap.EmergenciaCount)
+			fmt.Println(yellow("Urgente:   "), snap.UrgenteCount)
+			fmt.Println(green("Normal:    "), snap.NormalCount)
+
+			fmt.Println("\nATENDENTES:")
+			for i, status := range snap.AtendentesStatus {
+				if status == "" {
+					status = "Livre"
+				}
+				fmt.Printf("Atendente %d -> %s\n", i+1, status)
 			}
 
-			fmt.Printf("Atendente %d -> %s\n", i+1, status)
+			fmt.Println("\nESTATÍSTICAS:")
+			fmt.Println("Pacientes atendidos:", snap.TotalAtendidos)
+			fmt.Println("Emergência atendidos:", snap.Emergencia)
+			fmt.Println("Urgente atendidos:", snap.Urgente)
+			fmt.Println("Normal atendidos:", snap.Normal)
+			fmt.Printf("Tempo médio de espera: %.1fs\n", snap.TempoEsperaMedio)
+
+			fmt.Println("\n========================================")
+			fmt.Println("Dashboard web: http://localhost:8080")
 		}
-
-		stats.Lock()
-
-		fmt.Println("\nESTATÍSTICAS:")
-		fmt.Println("Pacientes atendidos:", stats.TotalAtendidos)
-		fmt.Println("Emergência atendidos:", stats.Emergencia)
-		fmt.Println("Urgente atendidos:", stats.Urgente)
-		fmt.Println("Normal atendidos:", stats.Normal)
-
-		stats.Unlock()
-
-		fmt.Println("\n========================================")
-
-		time.Sleep(1 * time.Second)
 	}
 }
